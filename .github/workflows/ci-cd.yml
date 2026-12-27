@@ -1,4 +1,4 @@
-name: Java CI Pipeline
+name: Java CI/CD Pipeline
 
 on:
   push:
@@ -30,3 +30,44 @@ jobs:
         with:
           name: string-helper-jar
           path: target/*.jar
+
+  docker-build-and-push:
+    name: Build and Push Docker Image to GHCR
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/mydeepfire/java-ci-homework
+          tags: |
+            type=raw,value=v1.0.0
+            type=raw,value=latest
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+
+      - name: Pull and run published Docker image to verify
+        run: |
+          docker pull ghcr.io/mydeepfire/java-ci-homework:v1.0.0
+          docker run --rm ghcr.io/mydeepfire/java-ci-homework:v1.0.0
